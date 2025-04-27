@@ -1,6 +1,16 @@
 const fs = require("fs");
 const path = require("path");
 
+// Ignition packages are allowed to have different versions of the same
+// dependency for now as we will sync them properly in Hardhat v3
+const IGNORE_SAME_VERSION_FOR_IGNITION_PACKAGES = [
+  "@nomicfoundation/hardhat-ignition",
+  "@nomicfoundation/ignition-core",
+  "@nomicfoundation/hardhat-ignition-ethers",
+  "@nomicfoundation/hardhat-ignition-viem",
+  "@nomicfoundation/ignition-ui",
+];
+
 // An array of dependencies whose version checks are ignored for all the
 // packages
 const IGNORE_SAME_VERSION_FROM_ALL = ["web3", "hardhat"];
@@ -14,16 +24,8 @@ const IGNORE_SAME_VERSION_FOR_PACKAGES = {
     "@nomiclabs/hardhat-truffle5",
   ],
   ethers: ["@nomicfoundation/hardhat-verify"],
-  ["@types/node"]: ["docs"],
-  ["@typescript-eslint/eslint-plugin"]: ["docs"],
-  ["@typescript-eslint/parser"]: ["docs"],
-  eslint: ["docs"],
-  ["eslint-config-prettier"]: ["docs"],
-  ["eslint-plugin-prettier"]: ["docs"],
-  ["glob"]: ["docs"],
-  ["undici"]: ["docs"],
-  ["ts-node"]: ["docs", "hardhat"],
-  ["typescript"]: ["docs", "hardhat"],
+  ["ts-node"]: ["hardhat"],
+  ["typescript"]: ["hardhat"],
 };
 
 const IGNORE_PEER_DEPENDENCIES_CHECK_FOR_PACKAGES = {
@@ -31,7 +33,7 @@ const IGNORE_PEER_DEPENDENCIES_CHECK_FOR_PACKAGES = {
   ["ts-node"]: ["hardhat"],
 };
 
-function checkPeerDepedencies(packageJson) {
+function checkPeerDependencies(packageJson) {
   if (packageJson.peerDependencies === undefined) {
     return true;
   }
@@ -64,10 +66,10 @@ function checkPeerDepedencies(packageJson) {
       continue;
     }
 
-    if (
-      packageJson.peerDependencies[dependency] !==
-      packageJson.devDependencies[dependency]
-    ) {
+    const peerDep = packageJson.peerDependencies[dependency];
+    const devDep = packageJson.devDependencies[dependency];
+
+    if (peerDep !== devDep) {
       console.error(
         `${packageJson.name} has different versions of ${dependency} as peerDependency and devDependency`
       );
@@ -84,14 +86,16 @@ function addDependencies(packageName, dependenciesToAdd, allDependenciesMap) {
     return;
   }
 
-  for (const [name, spec] of Object.entries(dependenciesToAdd)) {
+  for (const [name, specWithWorspace] of Object.entries(dependenciesToAdd)) {
+    const spec = specWithWorspace.replace(/^workspace:/, "");
     if (IGNORE_SAME_VERSION_FROM_ALL.includes(name)) {
       continue;
     }
 
     if (
-      IGNORE_SAME_VERSION_FOR_PACKAGES[name] !== undefined &&
-      IGNORE_SAME_VERSION_FOR_PACKAGES[name].includes(packageName)
+      (IGNORE_SAME_VERSION_FOR_PACKAGES[name] !== undefined &&
+        IGNORE_SAME_VERSION_FOR_PACKAGES[name].includes(packageName)) ||
+      IGNORE_SAME_VERSION_FOR_IGNITION_PACKAGES.includes(packageName)
     ) {
       continue;
     }
@@ -147,12 +151,12 @@ function mergeDependenciesMap(dependencyMaps) {
 function getAllPackageJsonPaths() {
   const packageNames = fs.readdirSync(path.join(__dirname, "..", "packages"));
 
-  const packageJsons = packageNames.map((p) =>
-    path.join(__dirname, "..", "packages", p, "package.json")
-  );
+  const packageJsons = packageNames
+    // ignore hh-etherscan and hh-waffle because they only have a readme
+    .filter((p) => !["hardhat-etherscan", "hardhat-waffle"].includes(p))
+    .map((p) => path.join(__dirname, "..", "packages", p, "package.json"));
 
   packageJsons.push(path.join(__dirname, "..", "package.json"));
-  packageJsons.push(path.join(__dirname, "..", "docs", "package.json"));
 
   return packageJsons;
 }
@@ -168,12 +172,15 @@ function main() {
 
     const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, "utf-8"));
 
-    // temporarily ignore hardhat-toolbox
-    if (packageJson.name === "@nomicfoundation/hardhat-toolbox") {
+    // temporarily ignore hardhat toolboxs
+    if (
+      packageJson.name === "@nomicfoundation/hardhat-toolbox" ||
+      packageJson.name === "@nomicfoundation/hardhat-toolbox-viem"
+    ) {
       continue;
     }
 
-    const peersOk = checkPeerDepedencies(packageJson);
+    const peersOk = checkPeerDependencies(packageJson);
     const dependencyMap = getDependencyMap(packageJson);
     dependencyMaps.push(dependencyMap);
 

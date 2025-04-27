@@ -1,21 +1,20 @@
 import type {
   Artifacts,
-  BoundExperimentalHardhatNetworkMessageTraceHook,
   EIP1193Provider,
   EthereumProvider,
+  HardhatConfig,
   HardhatNetworkConfig,
   HDAccountsUserConfig,
   HttpNetworkAccountsUserConfig,
   HttpNetworkConfig,
   NetworkConfig,
-  ProjectPathsConfig,
+  ProviderExtender,
 } from "../../../types";
 
 import type {
   ForkConfig,
   MempoolOrder,
 } from "../../hardhat-network/provider/node-types";
-import type * as ModulesLoggerT from "../../hardhat-network/provider/modules/logger";
 import type * as DiskCacheT from "../../hardhat-network/provider/utils/disk-cache";
 import { HARDHAT_NETWORK_NAME } from "../../constants";
 import { parseDateString } from "../../util/date";
@@ -46,22 +45,22 @@ function importProvider<ModuleT, ProviderNameT extends keyof ModuleT>(
   return mod[name];
 }
 
-export function createProvider(
+export async function createProvider(
+  config: HardhatConfig,
   networkName: string,
-  networkConfig: NetworkConfig,
-  paths?: ProjectPathsConfig,
   artifacts?: Artifacts,
-  experimentalHardhatNetworkMessageTraceHooks: BoundExperimentalHardhatNetworkMessageTraceHook[] = []
-): EthereumProvider {
+  extenders: ProviderExtender[] = []
+): Promise<EthereumProvider> {
   let eip1193Provider: EIP1193Provider;
+  const networkConfig = config.networks[networkName];
+  const paths = config.paths;
 
   if (networkName === HARDHAT_NETWORK_NAME) {
     const hardhatNetConfig = networkConfig as HardhatNetworkConfig;
 
-    const HardhatNetworkProvider = importProvider<
-      typeof import("../../hardhat-network/provider/provider"),
-      "HardhatNetworkProvider"
-    >("../../hardhat-network/provider/provider", "HardhatNetworkProvider");
+    const { createHardhatNetworkProvider } = await import(
+      "../../hardhat-network/provider/provider"
+    );
 
     let forkConfig: ForkConfig | undefined;
 
@@ -80,12 +79,10 @@ export function createProvider(
       hardhatNetConfig.accounts
     );
 
-    const { ModulesLogger } =
-      require("../../hardhat-network/provider/modules/logger") as typeof ModulesLoggerT;
     const { getForkCacheDirPath } =
       require("../../hardhat-network/provider/utils/disk-cache") as typeof DiskCacheT;
 
-    eip1193Provider = new HardhatNetworkProvider(
+    eip1193Provider = await createHardhatNetworkProvider(
       {
         chainId: hardhatNetConfig.chainId,
         networkId: hardhatNetConfig.chainId,
@@ -109,12 +106,16 @@ export function createProvider(
           hardhatNetConfig.initialDate !== undefined
             ? parseDateString(hardhatNetConfig.initialDate)
             : undefined,
-        experimentalHardhatNetworkMessageTraceHooks,
         forkConfig,
         forkCachePath:
           paths !== undefined ? getForkCacheDirPath(paths) : undefined,
+        enableTransientStorage:
+          hardhatNetConfig.enableTransientStorage ?? false,
+        enableRip7212: hardhatNetConfig.enableRip7212 ?? false,
       },
-      new ModulesLogger(hardhatNetConfig.loggingEnabled),
+      {
+        enabled: hardhatNetConfig.loggingEnabled,
+      },
       artifacts
     );
   } else {
@@ -132,7 +133,17 @@ export function createProvider(
     );
   }
 
-  const wrappedProvider = applyProviderWrappers(eip1193Provider, networkConfig);
+  let wrappedProvider = eip1193Provider;
+
+  for (const extender of extenders) {
+    wrappedProvider = await extender(wrappedProvider, config, networkName);
+  }
+
+  wrappedProvider = applyProviderWrappers(
+    wrappedProvider,
+    networkConfig,
+    extenders
+  );
 
   const BackwardsCompatibilityProviderAdapter = importProvider<
     typeof import("./backwards-compatibility"),
@@ -144,7 +155,8 @@ export function createProvider(
 
 export function applyProviderWrappers(
   provider: EIP1193Provider,
-  netConfig: Partial<NetworkConfig>
+  netConfig: Partial<NetworkConfig>,
+  extenders: ProviderExtender[]
 ): EIP1193Provider {
   // These dependencies are lazy-loaded because they are really big.
   const LocalAccountsProvider = importProvider<
@@ -226,8 +238,10 @@ export function applyProviderWrappers(
     // fields, as the missing ones will be resolved there.
     //
     // Hardhat Network handles this in a more performant way, so we don't use
-    // the AutomaticGasPriceProvider for it.
-    if (isResolvedHttpNetworkConfig(netConfig)) {
+    // the AutomaticGasPriceProvider for it unless there are provider extenders.
+    // The reason for this is that some extenders (like hardhat-ledger's) might
+    // do the signing themselves, and that needs the gas price to be set.
+    if (isResolvedHttpNetworkConfig(netConfig) || extenders.length > 0) {
       provider = new AutomaticGasPriceProvider(provider);
     }
   } else {
