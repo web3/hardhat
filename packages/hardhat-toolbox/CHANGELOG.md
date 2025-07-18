@@ -1,5 +1,27 @@
 # @nomicfoundation/hardhat-toolbox
 
+## 5.0.0
+
+### Major Changes
+
+- 92d140f: Include Hardhat Ignition in the toolboxes.
+
+### Patch Changes
+
+- Updated dependencies [92d140f]
+
+## 4.0.0
+
+### Major Changes
+
+- 23665f399: Upgraded typechain and hardhat-verify dependencies
+
+## 3.0.0
+
+### Major Changes
+
+- 399347f40: The Toolbox and the plugins that it includes are now based on ethers v6
+
 ## 2.0.2
 
 ### Patch Changes

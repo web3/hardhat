@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-import semver from "semver";
-import chalk from "chalk";
 
-const SUPPORTED_NODE_VERSIONS = ["^14.0.0", "^16.0.0", "^18.0.0"];
+import picocolors from "picocolors";
 
-if (!semver.satisfies(process.version, SUPPORTED_NODE_VERSIONS.join(" || "))) {
+import { isNodeVersionToWarnOn } from "./is-node-version-to-warn-on";
+
+if (isNodeVersionToWarnOn(process.version)) {
   console.warn(
-    chalk.yellow.bold(`WARNING:`),
-    `You are using a version of Node.js that is not supported, and it may work incorrectly, or not work at all. See https://hardhat.org/nodejs-versions`
+    picocolors.yellow(picocolors.bold(`WARNING:`)),
+    `You are currently using Node.js ${process.version}, which is not supported by Hardhat. This can lead to unexpected behavior. See https://hardhat.org/nodejs-versions`
   );
   console.log();
   console.log();

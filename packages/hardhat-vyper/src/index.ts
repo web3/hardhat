@@ -1,13 +1,13 @@
 import type { Artifacts as ArtifactsImpl } from "hardhat/internal/artifacts";
 import type { Artifacts } from "hardhat/types/artifacts";
-import type { VyperOutput, VyperBuild } from "./types";
+import type { VyperFilesCache as VyperFilesCacheT } from "./cache";
+import type { VyperOutput, VyperBuild, VyperSettings } from "./types";
+import type { ResolvedFile } from "./resolver";
 
 import * as os from "os";
 import fsExtra from "fs-extra";
 import semver from "semver";
 
-import { getCompilersDir } from "hardhat/internal/util/global-dir";
-import { localPathToSourceName } from "hardhat/utils/source-names";
 import { getFullyQualifiedName } from "hardhat/utils/contract-names";
 import { TASK_COMPILE_GET_COMPILATION_TASKS } from "hardhat/builtin-tasks/task-names";
 import { extendConfig, subtask, types } from "hardhat/config";
@@ -23,12 +23,12 @@ import {
   TASK_COMPILE_VYPER_LOG_DOWNLOAD_COMPILER_END,
   TASK_COMPILE_VYPER_LOG_COMPILATION_RESULT,
 } from "./task-names";
-import { DEFAULT_VYPER_VERSION } from "./constants";
-import { VyperFilesCache, getVyperFilesCachePath } from "./cache";
+import {
+  DEFAULT_VYPER_VERSION,
+  OUTPUT_BREAKABLE_VYPER_VERSION,
+} from "./constants";
 import { Compiler } from "./compiler";
 import { CompilerDownloader } from "./downloader";
-import { Parser } from "./parser";
-import { ResolvedFile, Resolver } from "./resolver";
 import {
   assertPluginInvariant,
   getArtifactFromVyperOutput,
@@ -72,6 +72,9 @@ subtask(TASK_COMPILE_VYPER_GET_SOURCE_NAMES)
       { sourcePaths }: { sourcePaths: string[] },
       { config }
     ): Promise<string[]> => {
+      const { localPathToSourceName } = await import(
+        "hardhat/utils/source-names"
+      );
       const sourceNames = await Promise.all(
         sourcePaths.map((p) => localPathToSourceName(config.paths.root, p))
       );
@@ -100,6 +103,9 @@ subtask(TASK_COMPILE_VYPER_GET_BUILD)
       { quiet, vyperVersion }: { quiet: boolean; vyperVersion: string },
       { run }
     ): Promise<VyperBuild> => {
+      const { getCompilersDir } = await import(
+        "hardhat/internal/util/global-dir"
+      );
       const compilersCache = await getCompilersDir();
       const downloader = new CompilerDownloader(compilersCache);
 
@@ -185,13 +191,21 @@ subtask(TASK_COMPILE_VYPER_RUN_BINARY)
     async ({
       inputPaths,
       vyperPath,
+      vyperVersion,
+      settings,
     }: {
       inputPaths: string[];
       vyperPath: string;
+      vyperVersion?: string;
+      settings?: VyperSettings;
     }): Promise<VyperOutput> => {
       const compiler = new Compiler(vyperPath);
 
-      const { version, ...contracts } = await compiler.compile(inputPaths);
+      const { version, ...contracts } = await compiler.compile(
+        inputPaths,
+        vyperVersion,
+        settings
+      );
 
       return {
         version,
@@ -204,6 +218,12 @@ subtask(TASK_COMPILE_VYPER)
   .addParam("quiet", undefined, undefined, types.boolean)
   .setAction(
     async ({ quiet }: { quiet: boolean }, { artifacts, config, run }) => {
+      const { VyperFilesCache, getVyperFilesCachePath } = await import(
+        "./cache"
+      );
+      const { Parser } = await import("./parser");
+      const { Resolver } = await import("./resolver");
+
       const sourcePaths: string[] = await run(
         TASK_COMPILE_VYPER_GET_SOURCE_PATHS
       );
@@ -240,36 +260,53 @@ subtask(TASK_COMPILE_VYPER)
         ({ version }) => version
       );
 
-      const versionGroups: Record<string, ResolvedFile[]> = {};
+      const versionsToSettings = Object.fromEntries(
+        config.vyper.compilers.map(({ version, settings }) => [
+          version,
+          settings,
+        ])
+      );
+
+      const versionGroups: Record<
+        string,
+        { files: ResolvedFile[]; settings: VyperSettings }
+      > = {};
       const unmatchedFiles: ResolvedFile[] = [];
 
       for (const file of resolvedFiles) {
-        const hasChanged = vyperFilesCache.hasFileChanged(
-          file.absolutePath,
-          file.contentHash,
-          { version: file.content.versionPragma }
-        );
-
-        if (!hasChanged) continue;
-
         const maxSatisfyingVersion = semver.maxSatisfying(
           configuredVersions,
           file.content.versionPragma
         );
 
-        // check if there are files that don't match any configured compiler
-        // version
+        // check if there are files that don't match any configured compiler version
         if (maxSatisfyingVersion === null) {
           unmatchedFiles.push(file);
           continue;
         }
 
+        const settings = versionsToSettings[maxSatisfyingVersion] ?? {};
+
+        const hasChanged = vyperFilesCache.hasFileChanged(
+          file.absolutePath,
+          file.contentHash,
+          {
+            version: maxSatisfyingVersion,
+            settings,
+          }
+        );
+
+        if (!hasChanged) continue;
+
         if (versionGroups[maxSatisfyingVersion] === undefined) {
-          versionGroups[maxSatisfyingVersion] = [file];
+          versionGroups[maxSatisfyingVersion] = {
+            files: [file],
+            settings,
+          };
           continue;
         }
 
-        versionGroups[maxSatisfyingVersion].push(file);
+        versionGroups[maxSatisfyingVersion].files.push(file);
       }
 
       if (unmatchedFiles.length > 0) {
@@ -288,7 +325,9 @@ ${list}`
         );
       }
 
-      for (const [vyperVersion, files] of Object.entries(versionGroups)) {
+      for (const [vyperVersion, { files, settings }] of Object.entries(
+        versionGroups
+      )) {
         const vyperBuild: VyperBuild = await run(TASK_COMPILE_VYPER_GET_BUILD, {
           quiet,
           vyperVersion,
@@ -303,13 +342,29 @@ ${list}`
           {
             inputPaths: files.map(({ absolutePath }) => absolutePath),
             vyperPath: vyperBuild.compilerPath,
+            vyperVersion,
+            settings,
           }
         );
 
-        for (const [sourceName, output] of Object.entries(contracts)) {
+        const { localPathToSourceName } = await import(
+          "hardhat/utils/source-names"
+        );
+
+        for (const [contractSourceIdentifier, output] of Object.entries(
+          contracts
+        )) {
+          const sourceName = semver.gte(
+            vyperVersion,
+            OUTPUT_BREAKABLE_VYPER_VERSION
+          )
+            ? await localPathToSourceName(
+                config.paths.root,
+                contractSourceIdentifier
+              )
+            : contractSourceIdentifier;
           const artifact = getArtifactFromVyperOutput(sourceName, output);
           await artifacts.saveArtifactAndDebugFile(artifact);
-
           const file = files.find((f) => f.sourceName === sourceName);
           assertPluginInvariant(
             file !== undefined,
@@ -320,7 +375,10 @@ ${list}`
             lastModificationDate: file.lastModificationDate.valueOf(),
             contentHash: file.contentHash,
             sourceName: file.sourceName,
-            vyperConfig: { version },
+            vyperConfig: {
+              version,
+              settings,
+            },
             versionPragma: file.content.versionPragma,
             artifacts: [artifact.contractName],
           });
@@ -348,10 +406,10 @@ ${list}`
  * disk, we remove it from the cache to force it to be recompiled.
  */
 async function invalidateCacheMissingArtifacts(
-  vyperFilesCache: VyperFilesCache,
+  vyperFilesCache: VyperFilesCacheT,
   artifacts: Artifacts,
   resolvedFiles: ResolvedFile[]
-): Promise<VyperFilesCache> {
+): Promise<VyperFilesCacheT> {
   for (const file of resolvedFiles) {
     const cacheEntry = vyperFilesCache.getEntry(file.absolutePath);
 
