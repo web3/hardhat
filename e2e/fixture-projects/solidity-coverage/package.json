@@ -1,0 +1,7 @@
+{
+  "name": "solidity-coverage",
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0"
+  }
+}
+

@@ -1,5 +1,4 @@
 name: hardhat-network-helpers CI
-
 on:
   push:
     branches: [$default-branch]
@@ -14,6 +13,7 @@ on:
       - "packages/hardhat-network-helpers/**"
       - "packages/hardhat-common/**"
       - "config/**"
+  workflow_dispatch:
 
 defaults:
   run:
@@ -25,60 +25,69 @@ concurrency:
 
 jobs:
   test_on_windows:
-    name: Test hardhat-network-helpers on Windows with Node 14
+    name: Test hardhat-network-helpers on Windows with Node 18
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v3
+      - uses: pnpm/action-setup@v3
+        with:
+          version: 9
       - uses: actions/setup-node@v2
         with:
-          node-version: 14
-          cache: yarn
+          node-version: 18
+          cache: "pnpm"
       - name: Install
-        run: yarn --frozen-lockfile
+        run: pnpm install --frozen-lockfile --prefer-offline
       - name: Build
-        run: yarn build
+        run: pnpm build
       - name: Run tests
         env:
           FORCE_COLOR: 3
-        run: yarn test
+        run: pnpm test
 
   test_on_macos:
-    name: Test hardhat-network-helpers on MacOS with Node 14
+    name: Test hardhat-network-helpers on MacOS with Node 18
     runs-on: macos-latest
     # disable until actions/virtual-environments#4896 is fixed
     if: ${{ false }}
     steps:
-      - uses: actions/checkout@v2
-      - uses: actions/setup-node@v2
+      - uses: actions/checkout@v3
+      - uses: pnpm/action-setup@v3
         with:
-          node-version: 14
-          cache: yarn
+          version: 9
+      - uses: actions/setup-node@v3
+        with:
+          node-version: 18
+          cache: "pnpm"
       - name: Install
-        run: yarn --frozen-lockfile
+        run: pnpm install --frozen-lockfile --prefer-offline
       - name: Build
-        run: yarn build
+        run: pnpm build
       - name: Run tests
         env:
           FORCE_COLOR: 3
-        run: yarn test
+        run: pnpm test
 
   test_on_linux:
     name: Test hardhat-network-helpers on Ubuntu with Node ${{ matrix.node }}
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node: [14, 16, 18]
+        node: [18, 20, 22]
     steps:
-      - uses: actions/checkout@v2
-      - uses: actions/setup-node@v2
+      - uses: actions/checkout@v3
+      - uses: pnpm/action-setup@v3
+        with:
+          version: 9
+      - uses: actions/setup-node@v3
         with:
           node-version: ${{ matrix.node }}
-          cache: yarn
+          cache: "pnpm"
       - name: Install
-        run: yarn --frozen-lockfile
+        run: pnpm install --frozen-lockfile --prefer-offline
       - name: Build
-        run: yarn build
+        run: pnpm build
       - name: Run tests
         env:
           FORCE_COLOR: 3
-        run: yarn test
+        run: pnpm test
