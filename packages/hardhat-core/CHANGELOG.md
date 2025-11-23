@@ -1,5 +1,397 @@
 # hardhat
 
+## 2.25.0
+
+### Minor Changes
+
+- 94b36b0: Upgrade hardhat-gas-reporter to v2 on both toolboxes ([#6886](https://github.com/NomicFoundation/hardhat/pull/6886))
+
+## 2.24.3
+
+### Patch Changes
+
+- 6be5c13: Upgraded EDR to [v0.11.1](https://github.com/NomicFoundation/edr/releases/tag/%40nomicfoundation%2Fedr%400.11.1), which fixed a bug when sending ETH to the testing accounts in forked networks. Now testing accounts are automatically undelegated.
+
+## 2.24.2
+
+### Patch Changes
+
+- 2bbb705: Wrap eth_accounts usage on http provider to handle method deprecation ([#6632](https://github.com/NomicFoundation/hardhat/issues/6632))
+
+## 2.24.1
+
+### Patch Changes
+
+- 9b75f5d: Fix a few potential errors that could happen when compiling Solidity in a subprocess
+- a8ad44c: Added support for Node v24.
+
+## 2.24.0
+
+### Minor Changes
+
+- 82feaae: Set prague as the default hardfork in Hardhat network
+
+### Patch Changes
+
+- a7aa6d6: Upgraded EDR to [v0.11.0](https://github.com/NomicFoundation/edr/releases/tag/%40nomicfoundation%2Fedr%400.11.0):
+  - Replaced const enums with non-const enums in \*.d.ts files
+- 2ab8103: Relax validations for transaction signing introduced in the previous version by disabling strict mode in `Transaction.prepare`.
+- 67f1e95: Support chainId values above 2^32 - 1 for local account transactions
+
+## 2.23.0
+
+### Minor Changes
+
+- aa09462: Add support for the Prague hardfork
+
+### Patch Changes
+
+- a5419a7: Use `npm_config_user_agent` to determine what package manager to use for project creation
+- 4ad0bc0: Upgraded EDR to [v0.9.0](https://github.com/NomicFoundation/edr/releases/tag/%40nomicfoundation%2Fedr%400.9.0):
+  - Added support for the Prague hardfork
+- 9d6f713: Upgraded EDR to [v0.10.0](https://github.com/NomicFoundation/edr/releases/tag/%40nomicfoundation%2Fedr%400.10.0):
+  - Add Prague hardfork to the list of supported `SpecId`s
+- b61cdd8: Add hardfork activation history for avalanche network
+- 2f27ee8: Display configurable banner on project creation and task execution
+
+## 2.22.19
+
+### Patch Changes
+
+- 5d79fca: Fix heuristic to detect that an ESM project doesn't have a Hardhat config with an explicit `.cjs` extension.
+- 00d542a: Update EDR to `v0.8.0`:
+  - fix: improved provider initialization performance
+  - fix: ignore unknown opcodes in source maps
+  - fix: crash when loading EDR on Windows without a C Runtime library installed
+  - fix: improved stack trace generation performance
+
+## 2.22.18
+
+### Patch Changes
+
+- 25f45b0: Improve solidity stack traces performance by getting them from the EDR response
+- 0e5c8d7: Restored the message linking to the 2024 solidity survey
+
+## 2.22.17
+
+### Patch Changes
+
+- c6efe1d: fix: don't panic when a precompile errors
+- 56d127b: Make totalDifficulty field optional, as spec has changed.
+- e47b495: Added support for solc versions 0.8.28
+- 9ad82f5: Added an optional `--output` param to the flatten task
+
+## 2.22.16
+
+### Patch Changes
+
+- fcece65: Replaced `chalk` with `picocolors`, `glob` with `tinyglob`, and upgraded `find-up`
+
+## 2.22.15
+
+### Patch Changes
+
+- ede1cde: Fixed custom HTTP headers for forked configurations
+
+## 2.22.14
+
+### Patch Changes
+
+- 09ead48: Fixed error when remote nodes are not returning total difficulty from the eth.getBlock RPC API, by adding fallback value
+
+## 2.22.13
+
+### Patch Changes
+
+- bf92f4c: Fixed more bugs in the newly ported Solidity tracing logic
+- 3df95d3: Remove support for `console.log` selectors that wrongly use "(u)int" type aliases in the selector calculation
+- 4c1bcfc: Fixed minor bugs in the newly ported Solidity tracing logic
+
+## 2.22.12
+
+### Patch Changes
+
+- 5fb3095: Adapted Hardhat to trace Solidity logic on EDR. This resulted in a 10% performance improvement for most workloads.
+
+## 2.22.11
+
+### Patch Changes
+
+- 601d543: Fixed a problem with provider events when `provider.init` was explicitly called before the first request.
+- 224159e: Added support for solc versions 0.8.25, 0.8.26, and 0.8.27
+- b43ed78: Added link to Ignition docs in sample projects
+- 07e0a9c: Hardhat node can now handle large response objects by streaming them.
+- 12d1980: Upgrade chokidar
+
+## 2.22.10
+
+### Patch Changes
+
+- 409e99f: Fixed `debug` logs in Hardhat Network initialization process.
+- 46cd7a1: Removed the experimentalAddHardhatNetworkMessageTraceHook API
+
+## 2.22.9
+
+### Patch Changes
+
+- 6771f00: Do not send `http_setLedgerOutputEnabled` messages beyond the HTTP Provider to prevent unwanted warnings in the logs of the local hardhat node
+
+## 2.22.8
+
+### Patch Changes
+
+- f5d5d15: Fixed an issue with `debug_traceTransaction` when large responses were generated
+- 31d9d77: Upgraded EDR to v0.5.2
+
+## 2.22.7
+
+### Patch Changes
+
+- f944cd5: Added an `enableRip7212` optional flag to the Hardhat Network config that enables [RIP-7212 (Precompile for secp256r1 Curve Support)](https://github.com/ethereum/RIPs/blob/master/RIPS/rip-7212.md).
+- f6ddc92: Add `debug` logs to Hardhat Network initialization process.
+- 6c943bb: Fix message for error HH206
+- f944cd5: Bumped EDR to [v0.5.0](https://github.com/NomicFoundation/edr/releases/tag/%40nomicfoundation%2Fedr%400.5.0).
+
+## 2.22.6
+
+### Patch Changes
+
+- cdf0160: Upgrade bundled solcjs
+- 3c66da2: Add support for Node v22
+- 9fadc22: Bump EDR to [v0.4.1](https://github.com/NomicFoundation/edr/releases/tag/%40nomicfoundation%2Fedr%400.4.1).
+- 095faa4: Added hardfork histories for Optimim and Arbitrum chains
+
+## 2.22.5
+
+### Patch Changes
+
+- f65dc7c: Improved the validation of network and forking URLs (thanks @kshyun28!)
+- 5d46baa: Internal changes to allow `hardhat-tracer` to be re-enabled with Hardhat after the EDR upgrade
+- 6e36f3f: Bump EDR to v0.4.0. This adds support for `eth_maxPriorityFeePerGas`, limited support for blob transactions, improves performance and fixes some bugs. Check out the [v0.4.0 EDR release](https://github.com/NomicFoundation/edr/releases/tag/%40nomicfoundation%2Fedr%400.4.0) and [v0.3.8 EDR release](https://github.com/NomicFoundation/edr/releases/tag/%40nomicfoundation%2Fedr%400.3.8) for more details.
+
+## 2.22.4
+
+### Patch Changes
+
+- 22bcbf5: Added BigInt task argument type
+- 2c533f0: Bumped EDR dependency to 0.3.7
+- 3203639: Fixed an issue in the solidity source map decoding module
+- 5d7a604: Fixed an issue with solc version selection
+- 3c6de8f: Now solcjs is run in a subprocess, which leads to better error reporting and allows it to run multiple compilation jobs at the same time
+- 6447e80: Improved performance by reducing back-and-forth with EDR when it's not necessary
+
+## 2.22.3
+
+### Patch Changes
+
+- 6466e3a: A proper error is now thrown when requiring EDR fails
+- ae62841: Upgrade EDR to version [0.3.5](https://github.com/NomicFoundation/hardhat/blob/3b36d76a88915de6bb5efd0eb110cc1782c461ca/crates/edr_napi/CHANGELOG.md#035)
+- 679d8a5: Report [HH18](https://hardhat.org/hardhat-runner/docs/errors#HH18) to Sentry.
+
+## 2.22.2
+
+### Patch Changes
+
+- 7876104: Initialize the Hardhat Runtime Environment before passing the command line arguments.
+
+## 2.22.1
+
+### Patch Changes
+
+- 92d140f: Include Hardhat Ignition in the toolboxes of the starter projects
+- cfec932: Upgraded hardhat-toolbox-viem to support viem@2 in the viem sample project
+
+## 2.22.0
+
+### Minor Changes
+
+- bcce371: Set cancun as the default hardfork in Hardhat network
+
+## 2.21.0
+
+### Minor Changes
+
+- 837350e: Dropped support for node v16
+- 3df5d29: Refactored Hardhat Network to use EDR instead of ethereumjs
+
+### Patch Changes
+
+- 6b6f447: Fixes a bug in Hardhat where Post-Cancun genesis blocks did not use the mandated 0x0 parent beacon block root (https://eips.ethereum.org/EIPS/eip-4788)
+
+## 2.20.1
+
+### Patch Changes
+
+- b519239: Fixed a bug when `hardhat_setStorageAt` was used in untouched addresses
+
+## 2.20.0
+
+### Minor Changes
+
+- 6ff0b20: Add support for the Cancun hardfork
+
+### Patch Changes
+
+- 4250635: Added support for solc 0.8.24
+
+## 2.19.5
+
+### Patch Changes
+
+- 125cbad3d: Added a notification when a new Hardhat version is available
+- ffb301f14: Improved loading performance
+- 1c6373a5b: Fixed a bug during project initialization when using yarn or pnpm
+- 15a0d2e6c: Fixed a race condition that occurred when multiple Hardhat processes ran a compilation at the same time.
+- 8f677ea9f: Added a fix to prevent submitting transactions with 0 priority fee (thanks @itsdevbear!)
+
+## 2.19.4
+
+### Patch Changes
+
+- 7aea77e49: Report telemetry consent response to Google Analytics
+
+## 2.19.3
+
+### Patch Changes
+
+- 3f282db50: Added support for solc 0.8.23
+- fa2f0fba7: Added a temporary message about the 2023 Solidtiy Developer Survey
+
+## 2.19.2
+
+### Patch Changes
+
+- b475fc49c: Modified the artifacts cleanup logic to avoid removing a `package.json` file under the artifacts directory
+- c3aad2c55: Added support for scopes in hh autocomplete.
+- 4bc6a2726: Added experimental support for using ESM modules with TypeScript
+
+## 2.19.1
+
+### Patch Changes
+
+- 23665f399: Upgraded toolboxes versions used in project initialization
+- 106235cb0: Fixed an issue in low-traffic chains that resulted in txs using a `maxPriorityFeePerGas` of 0
+- c52a5d653: Added logic to avoid downloading the same compiler version multiple times
+- b46ccf46d: Updated the `.gitignore` files generated during project initialization to use relative paths
+
+## 2.19.0
+
+### Minor Changes
+
+- 27f3d6355: Added support for configuration variables management
+
+### Patch Changes
+
+- f2f67df3c: Added support for solc 0.8.22
+
+## 2.18.3
+
+### Patch Changes
+
+- bddfcff8d: Send GA hits for `ignition deploy` tasks
+
+## 2.18.2
+
+### Patch Changes
+
+- abca5abaf: Fixed the compiler download, which broke with the latest version of undici
+
+## 2.18.1
+
+### Patch Changes
+
+- b77b665fd: Added a viem option to the project initialization
+- 03edea678: Updated the compilation logs to include the targeted EVM versions.
+
+## 2.18.0
+
+### Minor Changes
+
+- 9412419b8: Added support for scoped tasks
+
+### Patch Changes
+
+- e95e954b4: Report issues from `@nomicfoundation` npm scope
+
+## 2.17.4
+
+### Patch Changes
+
+- 11e58f67c: Added an explicit command `hardhat init` to initialize projects, and deprecated project initialization with just `hardhat`.
+- 8388720ea: Added support for the RPC method debug_traceCall.
+
+## 2.17.3
+
+### Patch Changes
+
+- c03c710ad: Set the default evmVersion to paris for solc versions that are greater than or equal to 0.8.20.
+
+## 2.17.2
+
+### Patch Changes
+
+- ee9d2ff06: Added support for state overrides in the RPC Method eth_call
+- c00c689ae: Removed the superfluous zeros that were returned in the `memory` property when calling the `debug_traceTransaction` method.
+- 7084d32e2: Deprecated the `TASK_COMPILE_TRANSFORM_IMPORT_NAME` subtask, added a new `TASK_COMPILE_GET_REMAPPINGS` subtask, and added support for remappings in the resolver.
+- fa41db82b: Added an `enableTransientStorage` option to enable EIP-1153 opcodes
+- 8ae64478d: Fixed an issue where artifactExists would throw an error for missing artifacts.
+- 45f49ae20: Improved error message displayed when importing a directory instead of a file.
+- 3ea6c5237: Fixed a problem with receipts of remote transactions returning the wrong tx type when fetched through a fork.
+
+## 2.17.1
+
+### Patch Changes
+
+- 8f50ab814: Removed the `abort-controller` dependency as it's not longer needed. Thanks @orlandoortegajr!
+- 951906da2: Improved the flatten task to handle SPDX licenses and pragma directives more effectively.
+- e4424e3ad: Added support for solc 0.8.21
+- fff90bb6e: `console.log` now works in `pure` functions. Thanks @0age for coming up with this technique!
+- 9fe89ef96: Fixed a bug caused by nodes returning 429 responses without a `Retry-After` header (thanks @kowalski!)
+- 6390230b7: Added logic to throw an error when the debug_traceTransaction method is called with a tracer parameter that is not supported.
+
+## 2.17.0
+
+### Minor Changes
+
+- 01f1e3f7e: Dropped support for node v14 and added support for node v20
+
+### Patch Changes
+
+- 092b77140: Added logic to use the latest block as the forking block if the difference between the latest block and the max reorganization block is negative. This decision is based on the assumption that if the max reorganization block is greater than the latest block then there is a high probability that the fork is occurring on a devnet.
+- 2b0ac92a3: Fixed an issue in the compilation pipeline where a valid build-info file was mistakenly deleted
+- c0aa10c2d: Added support for solc 0.8.19 and 0.8.20
+
+## 2.16.1
+
+### Patch Changes
+
+- 68cf2a273: Fixed an issue related to compiler downloads in node v18.16.x
+
+## 2.16.0
+
+### Minor Changes
+
+- 8c5f3f3bc: Added support for extending the network provider
+
+### Patch Changes
+
+- 128b0a0de: Added a HARDHAT_DISABLE_TELEMETRY_PROMPT environment variable that can be set to `true` to prevent Hardhat from showing the telemetry consent prompt.
+- 27a5cda59: Migrated Google Universal Analytics to Google Analytics 4
+- c115dfd21: `console.sol` is now memory-safe (thanks @ZumZoom!)
+- c61fd8ac0: Added optional params to some compilation subtasks to make them more flexible (thanks @adjisb!)
+
+## 2.15.0
+
+### Minor Changes
+
+- 99995d53b: The sample projects now use the new version of the Toolbox
+
+## 2.14.1
+
+### Patch Changes
+
+- e99498638: Added block numbers for all mainnet hardforks
+
 ## 2.14.0
 
 ### Minor Changes

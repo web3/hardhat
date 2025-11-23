@@ -1,5 +1,35 @@
 # @nomicfoundation/hardhat-network-helpers
 
+## 1.0.13
+
+### Patch Changes
+
+- 538b03c: Accept `0x` as a valid value for `setCode`, thanks @arr00 ([#6844](https://github.com/NomicFoundation/hardhat/pull/6844))
+
+## 1.0.12
+
+### Patch Changes
+
+- 8fa15e7: Add support for ZKsync's development mode
+
+## 1.0.11
+
+### Patch Changes
+
+- 8be0c2c: Improve an error message and add a utility to clear all the existing snaphosts.
+
+## 1.0.10
+
+### Patch Changes
+
+- 43d75470c: Added support for using network helpers on anvil network (thanks @tmigone!)
+
+## 1.0.9
+
+### Patch Changes
+
+- 9715d4195: Added support for receiving Date instances in `increaseTo` network helper (thanks @Saty248)
+
 ## 1.0.8
 
 ### Patch Changes

@@ -1,5 +1,4 @@
 import { AssertionError, expect } from "chai";
-import { BigNumber } from "ethers";
 import { ProviderError } from "hardhat/internal/core/providers/errors";
 import path from "path";
 import util from "util";
@@ -9,10 +8,12 @@ import {
   runFailedAsserts,
   useEnvironment,
   useEnvironmentWithNode,
+  mineSuccessfulTransaction,
 } from "../helpers";
 
 import "../../src/internal/add-chai-matchers";
 import { anyUint, anyValue } from "../../src/withArgs";
+import { MatchersContract } from "../contracts";
 
 describe("INTEGRATION: Reverted with custom error", function () {
   describe("with the in-process hardhat network", function () {
@@ -29,25 +30,15 @@ describe("INTEGRATION: Reverted with custom error", function () {
 
   function runTests() {
     // deploy Matchers contract before each test
-    let matchers: any;
+    let matchers: MatchersContract;
     beforeEach("deploy matchers contract", async function () {
-      const Matchers = await this.hre.ethers.getContractFactory("Matchers");
+      const Matchers = await this.hre.ethers.getContractFactory<
+        [],
+        MatchersContract
+      >("Matchers");
 
       matchers = await Matchers.deploy();
     });
-
-    // helpers
-    const mineSuccessfulTransaction = async (hre: any) => {
-      await hre.network.provider.send("evm_setAutomine", [false]);
-
-      const [signer] = await hre.ethers.getSigners();
-      const tx = await signer.sendTransaction({ to: signer.address });
-
-      await hre.network.provider.send("hardhat_mine", []);
-      await hre.network.provider.send("evm_setAutomine", [true]);
-
-      return tx;
-    };
 
     describe("calling a method that succeeds", function () {
       it("successful asserts", async function () {
@@ -232,109 +223,153 @@ describe("INTEGRATION: Reverted with custom error", function () {
     });
 
     describe("with args", function () {
-      it("should work with one argument", async function () {
-        await expect(matchers.revertWithCustomErrorWithUint(1))
-          .to.be.revertedWithCustomError(matchers, "CustomErrorWithUint")
-          .withArgs(1);
-
-        await expect(
-          expect(matchers.revertWithCustomErrorWithUint(1))
+      describe("one argument", function () {
+        it("Should match correct argument", async function () {
+          await expect(matchers.revertWithCustomErrorWithUint(1))
             .to.be.revertedWithCustomError(matchers, "CustomErrorWithUint")
-            .withArgs(2)
-        ).to.be.rejectedWith(AssertionError, "expected 1 to equal 2");
+            .withArgs(1);
+        });
+
+        it("Should fail if wrong argument", async function () {
+          await expect(
+            expect(matchers.revertWithCustomErrorWithUint(1))
+              .to.be.revertedWithCustomError(matchers, "CustomErrorWithUint")
+              .withArgs(2)
+          ).to.be.rejectedWith(
+            AssertionError,
+            'Error in "CustomErrorWithUint" custom error: Error in the 1st argument assertion: expected 1 to equal 2.'
+          );
+        });
       });
 
-      it("should work with two arguments", async function () {
-        await expect(matchers.revertWithCustomErrorWithUintAndString(1, "foo"))
-          .to.be.revertedWithCustomError(
-            matchers,
-            "CustomErrorWithUintAndString"
+      describe("two arguments", function () {
+        it("Should match correct values", async function () {
+          await expect(
+            matchers.revertWithCustomErrorWithUintAndString(1, "foo")
           )
-          .withArgs(1, "foo");
-
-        await expect(
-          expect(matchers.revertWithCustomErrorWithUintAndString(1, "foo"))
             .to.be.revertedWithCustomError(
               matchers,
               "CustomErrorWithUintAndString"
             )
-            .withArgs(2, "foo")
-        ).to.be.rejectedWith(AssertionError, "expected 1 to equal 2");
+            .withArgs(1, "foo");
+        });
 
-        await expect(
-          expect(matchers.revertWithCustomErrorWithUintAndString(1, "foo"))
-            .to.be.revertedWithCustomError(
-              matchers,
-              "CustomErrorWithUintAndString"
-            )
-            .withArgs(1, "bar")
-        ).to.be.rejectedWith(AssertionError, "expected 'foo' to equal 'bar'");
+        it("Should fail if uint is wrong", async function () {
+          await expect(
+            expect(matchers.revertWithCustomErrorWithUintAndString(1, "foo"))
+              .to.be.revertedWithCustomError(
+                matchers,
+                "CustomErrorWithUintAndString"
+              )
+              .withArgs(2, "foo")
+          ).to.be.rejectedWith(
+            AssertionError,
+            'Error in "CustomErrorWithUintAndString" custom error: Error in the 1st argument assertion: expected 1 to equal 2.'
+          );
+        });
 
-        await expect(
-          expect(matchers.revertWithCustomErrorWithUintAndString(1, "foo"))
-            .to.be.revertedWithCustomError(
-              matchers,
-              "CustomErrorWithUintAndString"
-            )
-            .withArgs(() => {
-              throw new Error("user-defined error");
-            }, "foo")
-        ).to.be.rejectedWith(Error, "user-defined error");
+        it("Should fail if string is wrong", async function () {
+          await expect(
+            expect(matchers.revertWithCustomErrorWithUintAndString(1, "foo"))
+              .to.be.revertedWithCustomError(
+                matchers,
+                "CustomErrorWithUintAndString"
+              )
+              .withArgs(1, "bar")
+          ).to.be.rejectedWith(
+            AssertionError,
+            "Error in \"CustomErrorWithUintAndString\" custom error: Error in the 2nd argument assertion: expected 'foo' to equal 'bar'"
+          );
+        });
+
+        it("Should fail if first predicate throws", async function () {
+          await expect(
+            expect(matchers.revertWithCustomErrorWithUintAndString(1, "foo"))
+              .to.be.revertedWithCustomError(
+                matchers,
+                "CustomErrorWithUintAndString"
+              )
+              .withArgs(() => {
+                throw new Error("user-defined error");
+              }, "foo")
+          ).to.be.rejectedWith(
+            Error,
+            'Error in "CustomErrorWithUintAndString" custom error: Error in the 1st argument assertion: The predicate threw when called: user-defined error'
+          );
+        });
       });
 
-      it("should check the length of the args", async function () {
-        await expect(
-          expect(matchers.revertWithCustomErrorWithUintAndString(1, "s"))
-            .to.be.revertedWithCustomError(
-              matchers,
-              "CustomErrorWithUintAndString"
-            )
-            .withArgs(1)
-        ).to.be.rejectedWith(AssertionError, "expected 1 args but got 2");
+      describe("different number of arguments", function () {
+        it("Should reject if expected fewer arguments", async function () {
+          await expect(
+            expect(matchers.revertWithCustomErrorWithUintAndString(1, "s"))
+              .to.be.revertedWithCustomError(
+                matchers,
+                "CustomErrorWithUintAndString"
+              )
+              .withArgs(1)
+          ).to.be.rejectedWith(
+            AssertionError,
+            'Error in "CustomErrorWithUintAndString" custom error: Expected arguments array to have length 1, but it has 2'
+          );
+        });
 
-        await expect(
-          expect(matchers.revertWithCustomErrorWithUintAndString(1, "s"))
-            .to.be.revertedWithCustomError(
-              matchers,
-              "CustomErrorWithUintAndString"
-            )
-            .withArgs(1, "s", 3)
-        ).to.be.rejectedWith(AssertionError, "expected 3 args but got 2");
+        it("Should reject if expected more arguments", async function () {
+          await expect(
+            expect(matchers.revertWithCustomErrorWithUintAndString(1, "s"))
+              .to.be.revertedWithCustomError(
+                matchers,
+                "CustomErrorWithUintAndString"
+              )
+              .withArgs(1, "s", 3)
+          ).to.be.rejectedWith(
+            AssertionError,
+            'Error in "CustomErrorWithUintAndString" custom error: Expected arguments array to have length 3, but it has 2'
+          );
+        });
       });
 
-      it("should work with nested arguments", async function () {
-        await expect(matchers.revertWithCustomErrorWithPair(1, 2))
-          .to.be.revertedWithCustomError(matchers, "CustomErrorWithPair")
-          .withArgs([1, 2]);
-
-        await expect(
-          expect(matchers.revertWithCustomErrorWithPair(1, 2))
+      describe("nested arguments", function () {
+        it("should match correct arguments", async function () {
+          await expect(matchers.revertWithCustomErrorWithPair(1, 2))
             .to.be.revertedWithCustomError(matchers, "CustomErrorWithPair")
-            .withArgs([3, 2])
-        ).to.be.rejectedWith(
-          AssertionError,
-          /expected \[.*\] to deeply equal \[ 3, 2 \]/s
-        );
+            .withArgs([1, 2]);
+        });
+
+        it("should reject different arguments", async function () {
+          await expect(
+            expect(matchers.revertWithCustomErrorWithPair(1, 2))
+              .to.be.revertedWithCustomError(matchers, "CustomErrorWithPair")
+              .withArgs([3, 2])
+          ).to.be.rejectedWith(
+            AssertionError,
+            'Error in "CustomErrorWithPair" custom error: Error in the 1st argument assertion: Error in the 1st argument assertion: expected 1 to equal 3.'
+          );
+        });
       });
 
-      it("should fail when the arrays don't have the same length", async function () {
-        await expect(
-          expect(matchers.revertWithCustomErrorWithPair(1, 2))
-            .to.be.revertedWithCustomError(matchers, "CustomErrorWithPair")
-            .withArgs([1])
-        ).to.be.rejectedWith(
-          AssertionError,
-          'Expected the 1st argument of the "CustomErrorWithPair" custom error to have 1 element, but it has 2'
-        );
+      describe("array of different lengths", function () {
+        it("Should fail if the expected array is bigger", async function () {
+          await expect(
+            expect(matchers.revertWithCustomErrorWithPair(1, 2))
+              .to.be.revertedWithCustomError(matchers, "CustomErrorWithPair")
+              .withArgs([1])
+          ).to.be.rejectedWith(
+            AssertionError,
+            'Error in "CustomErrorWithPair" custom error: Error in the 1st argument assertion: Expected arguments array to have length 1, but it has 2'
+          );
+        });
 
-        await expect(
-          expect(matchers.revertWithCustomErrorWithPair(1, 2))
-            .to.be.revertedWithCustomError(matchers, "CustomErrorWithPair")
-            .withArgs([1, 2, 3])
-        ).to.be.rejectedWith(
-          AssertionError,
-          'Expected the 1st argument of the "CustomErrorWithPair" custom error to have 3 elements, but it has 2'
-        );
+        it("Should fail if the expected array is smaller", async function () {
+          await expect(
+            expect(matchers.revertWithCustomErrorWithPair(1, 2))
+              .to.be.revertedWithCustomError(matchers, "CustomErrorWithPair")
+              .withArgs([1, 2, 3])
+          ).to.be.rejectedWith(
+            AssertionError,
+            'Error in "CustomErrorWithPair" custom error: Error in the 1st argument assertion: Expected arguments array to have length 3, but it has 2'
+          );
+        });
       });
 
       it("Should fail when used with .not.", async function () {
@@ -356,7 +391,9 @@ describe("INTEGRATION: Reverted with custom error", function () {
         );
       });
 
-      it("should fail if both emit and revertedWithCustomError are called", async function () {
+      // TODO: re-enable this test when proper async chaining is implemented.
+      // See https://github.com/NomicFoundation/hardhat/issues/4235
+      it.skip("should fail if both emit and revertedWithCustomError are called", async function () {
         expect(() =>
           expect(matchers.revertWithSomeCustomError())
             .to.emit(matchers, "SomeEvent")
@@ -368,46 +405,37 @@ describe("INTEGRATION: Reverted with custom error", function () {
         );
       });
 
-      it("should work with bigints and bignumbers", async function () {
-        await expect(matchers.revertWithCustomErrorWithUint(1))
-          .to.be.revertedWithCustomError(matchers, "CustomErrorWithUint")
-          .withArgs(BigInt(1));
-
-        await expect(matchers.revertWithCustomErrorWithUint(1))
-          .to.be.revertedWithCustomError(matchers, "CustomErrorWithUint")
-          .withArgs(BigNumber.from(1));
-
-        await expect(matchers.revertWithCustomErrorWithPair(1, 2))
-          .to.be.revertedWithCustomError(matchers, "CustomErrorWithPair")
-          .withArgs([BigInt(1), BigNumber.from(2)]);
-      });
-
-      it("should work with predicates", async function () {
-        await expect(matchers.revertWithCustomErrorWithUint(1))
-          .to.be.revertedWithCustomError(matchers, "CustomErrorWithUint")
-          .withArgs(anyValue);
-
-        await expect(
-          expect(matchers.revertWithCustomErrorWithUint(1))
+      describe("Should handle argument predicates", function () {
+        it("Should pass when a predicate argument returns true", async function () {
+          await expect(matchers.revertWithCustomErrorWithUint(1))
             .to.be.revertedWithCustomError(matchers, "CustomErrorWithUint")
-            .withArgs(() => false)
-        ).to.be.rejectedWith(
-          AssertionError,
-          "The predicate for custom error argument with index 0 returned false"
-        );
+            .withArgs(anyValue);
+          await expect(matchers.revertWithCustomErrorWithUint(1))
+            .to.be.revertedWithCustomError(matchers, "CustomErrorWithUint")
+            .withArgs(anyUint);
+        });
 
-        await expect(matchers.revertWithCustomErrorWithUint(1))
-          .to.be.revertedWithCustomError(matchers, "CustomErrorWithUint")
-          .withArgs(anyUint);
+        it("Should fail when a predicate argument returns false", async function () {
+          await expect(
+            expect(matchers.revertWithCustomErrorWithUint(1))
+              .to.be.revertedWithCustomError(matchers, "CustomErrorWithUint")
+              .withArgs(() => false)
+          ).to.be.rejectedWith(
+            AssertionError,
+            'Error in "CustomErrorWithUint" custom error: Error in the 1st argument assertion: The predicate did not return true'
+          );
+        });
 
-        await expect(
-          expect(matchers.revertWithCustomErrorWithInt(-1))
-            .to.be.revertedWithCustomError(matchers, "CustomErrorWithInt")
-            .withArgs(anyUint)
-        ).to.be.rejectedWith(
-          AssertionError,
-          "The predicate for custom error argument with index 0 threw an AssertionError: anyUint expected its argument to be an unsigned integer, but it was negative, with value -1"
-        );
+        it("Should fail when a predicate argument throws an error", async function () {
+          await expect(
+            expect(matchers.revertWithCustomErrorWithInt(-1))
+              .to.be.revertedWithCustomError(matchers, "CustomErrorWithInt")
+              .withArgs(anyUint)
+          ).to.be.rejectedWith(
+            AssertionError,
+            'Error in "CustomErrorWithInt" custom error: Error in the 1st argument assertion: The predicate threw when called: anyUint expected its argument to be an unsigned integer, but it was negative, with value -1'
+          );
+        });
       });
     });
 
@@ -460,18 +488,37 @@ describe("INTEGRATION: Reverted with custom error", function () {
           randomPrivateKey,
           this.hre.ethers.provider
         );
+        const matchersFromSenderWithoutFunds = matchers.connect(
+          signer
+        ) as MatchersContract;
 
         // this transaction will fail because of lack of funds, not because of a
         // revert
         await expect(
           expect(
-            matchers.connect(signer).revertsWithoutReason({
+            matchersFromSenderWithoutFunds.revertsWithoutReason({
               gasLimit: 1_000_000,
             })
           ).to.not.be.revertedWithCustomError(matchers, "SomeCustomError")
         ).to.be.eventually.rejectedWith(
           ProviderError,
-          "sender doesn't have enough funds to send tx"
+          "Sender doesn't have enough funds to send tx"
+        );
+      });
+
+      it("extra arguments", async function () {
+        expect(() =>
+          expect(
+            matchers.revertWithSomeCustomError()
+          ).to.be.revertedWithCustomError(
+            matchers,
+            "SomeCustomError",
+            // @ts-expect-error
+            "extraArgument"
+          )
+        ).to.throw(
+          Error,
+          "`.revertedWithCustomError` expects only two arguments: the contract and the error name. Arguments should be asserted with the `.withArgs` helper."
         );
       });
     });
@@ -481,10 +528,14 @@ describe("INTEGRATION: Reverted with custom error", function () {
       it("includes test file", async function () {
         try {
           await expect(
-            matchers.revertedWith("some reason")
+            matchers.revertsWith("some reason")
           ).to.be.revertedWithCustomError(matchers, "SomeCustomError");
         } catch (e: any) {
-          expect(util.inspect(e)).to.include(
+          const errorString = util.inspect(e);
+          expect(errorString).to.include(
+            "Expected transaction to be reverted with custom error 'SomeCustomError', but it reverted with reason 'some reason'"
+          );
+          expect(errorString).to.include(
             path.join("test", "reverted", "revertedWithCustomError.ts")
           );
 

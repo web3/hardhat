@@ -19,8 +19,8 @@ export async function expectErrorAsync(
   }
 }
 
-describe("Solpp plugin", async function () {
-  describe("js-config-project", async function () {
+describe("Solpp plugin", function () {
+  describe("js-config-project", function () {
     useEnvironment("js-config-project");
 
     it("should evaluate symbols as javascript functions", async function () {
@@ -36,7 +36,7 @@ describe("Solpp plugin", async function () {
     });
   });
 
-  describe("json-config-project", async function () {
+  describe("json-config-project", function () {
     useEnvironment("json-config-project");
 
     it("should load definitions from json", async function () {
@@ -54,7 +54,7 @@ describe("Solpp plugin", async function () {
     });
   });
 
-  describe("hardhat-project", async function () {
+  describe("hardhat-project", function () {
     useEnvironment("hardhat-project");
 
     it("should create processed contracts in the cache directory", async function () {
@@ -102,22 +102,23 @@ describe("Solpp plugin", async function () {
     });
 
     // This test skipped because solpp won't fail if a contract has an non-defined symbol.
-    describe.skip("fail-project", async function () {
-      useEnvironment("fail-project");
+    // The test is commented out because it causes the test suite to fail on Windows after the update to Node 24
+    // describe.skip("fail-project", function () {
+    //   useEnvironment("fail-project");
 
-      it("should fail when symbol does not exist", async function () {
-        const contractPath = join(this.env.config.paths.sources, "A.sol");
-        const content = readFileSync(contractPath).toString();
-        const files = [[contractPath, content]];
-        const opts = {};
+    //   it("should fail when symbol does not exist", async function () {
+    //     const contractPath = join(this.env.config.paths.sources, "A.sol");
+    //     const content = readFileSync(contractPath).toString();
+    //     const files = [[contractPath, content]];
+    //     const opts = {};
 
-        await expectErrorAsync(async () =>
-          this.env.run("hardhat-solpp:run-solpp", {
-            files,
-            opts,
-          })
-        );
-      });
-    });
+    //     await expectErrorAsync(async () =>
+    //       this.env.run("hardhat-solpp:run-solpp", {
+    //         files,
+    //         opts,
+    //       })
+    //     );
+    //   });
+    // });
   });
 });
