@@ -1,0 +1,12 @@
+packages:
+  - packages/*
+type:
+  - commonjs/*
+onlyBuiltDependencies:
+  - esbuild
+  - keccak
+  - node-hid
+  - puppeteer
+  - secp256k1
+  - usb
+
