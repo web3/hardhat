@@ -4,9 +4,11 @@
 name: Check that the PR has a changeset
 
 on:
+  merge_group:
   pull_request:
     branches:
       - main
+      - v2
     types:
       - opened
       - synchronize
@@ -19,37 +21,18 @@ jobs:
     name: Check that PR has a changeset
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/github-script@v6
-        with:
-          script: |
-            const pullNumber = context.issue.number;
+      - name: Checkout the repository
+        uses: actions/checkout@v5
 
-            const { data: files } = await github.rest.pulls.listFiles({
-              ...context.issue,
-              pull_number: pullNumber
-            });
-            const changeset = files.find(
-              file => file.status === "added" && file.filename.startsWith(".changeset/")
-            );
-            if (changeset !== undefined) {
-              console.log("Changeset found:", changeset.filename);
-              return;
-            }
+      # We need to fetch the base ref because the pull request check inspects the diff between the head and the base ref
+      - run: git fetch origin "$GITHUB_BASE_REF":"$GITHUB_BASE_REF"
 
-            console.log("No changeset found");
+      - name: Check if merge group is valid
+        if: github.event_name == 'merge_group'
+        run: node scripts/validate-merge-group.mjs
 
-
-            const { data: pull } = await github.rest.pulls.get({
-              ...context.issue,
-              pull_number: pullNumber
-            });
-            const noChangesetNeededLabel = pull.labels
-              .some(l => l.name === "no changeset needed");
-            if (noChangesetNeededLabel) {
-              console.log('The PR is labeled as "no changeset needed"');
-              return;
-            }
-
-            console.log('The PR is not labeled as "no changeset needed"');
-
-            process.exit(1);
+      - name: Check if PR has a changeset
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_EVENT_PULL_REQUEST_LABELS: ${{ toJson(github.event.pull_request.labels) }}
+        run: node scripts/validate-pull-request-changeset.mjs
