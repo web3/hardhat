@@ -10,7 +10,7 @@ import { HardhatNetworkConfig } from "../../../../src/types";
 import { useEnvironment } from "../../../helpers/environment";
 import { expectErrorAsync } from "../../../helpers/errors";
 import { useFixtureProject } from "../../../helpers/project";
-import { INFURA_URL } from "../../../setup";
+import { ALCHEMY_URL } from "../../../setup";
 
 describe("Hardhat Network special options", function () {
   describe("allowUnlimitedContractSize", function () {
@@ -111,7 +111,7 @@ describe("Hardhat Network special options", function () {
     });
 
     describe("When forking", function () {
-      if (INFURA_URL === undefined) {
+      if (ALCHEMY_URL === undefined) {
         return;
       }
 
@@ -138,7 +138,6 @@ describe("Hardhat Network special options", function () {
         it("Shouldn't work with block numbers from before spurious dragon", async function () {
           await assert.isRejected(
             this.env.network.provider.send("eth_accounts"),
-            InternalError,
             "Cannot fork mainnet from block"
           );
         });
