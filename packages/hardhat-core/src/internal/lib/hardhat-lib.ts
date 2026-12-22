@@ -40,9 +40,10 @@ if (HardhatContext.isCreated()) {
     resolvedConfig,
     hardhatArguments,
     ctx.tasksDSL.getTaskDefinitions(),
-    ctx.extendersManager.getExtenders(),
-    ctx.experimentalHardhatNetworkMessageTraceHooks,
-    userConfig
+    ctx.tasksDSL.getScopesDefinitions(),
+    ctx.environmentExtenders,
+    userConfig,
+    ctx.providerExtenders
   );
 
   ctx.setHardhatRuntimeEnvironment(env);

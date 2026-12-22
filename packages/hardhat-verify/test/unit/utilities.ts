@@ -1,15 +1,85 @@
+import type { JsonFragment } from "@ethersproject/abi";
+import type { SolidityConfig } from "hardhat/types";
+import type { ChainConfig } from "../../src/types";
+
 import path from "path";
 import { assert, expect } from "chai";
-import { SolidityConfig } from "hardhat/types";
-import { JsonFragment } from "@ethersproject/abi";
+import sinon from "sinon";
+import picocolors from "picocolors";
+
 import {
   encodeArguments,
   getCompilerVersions,
+  printSupportedNetworks,
+  printVerificationErrors,
   resolveConstructorArguments,
   resolveLibraries,
-} from "../../src/utilities";
+} from "../../src/internal/utilities";
+import { HardhatVerifyError } from "../../src/internal/errors";
+import { builtinChains } from "../../src/internal/chain-config";
 
 describe("Utilities", () => {
+  describe("printSupportedNetworks", () => {
+    it("should print supported and custom networks", async () => {
+      const customChains: ChainConfig[] = [
+        {
+          network: "MyNetwork",
+          chainId: 1337,
+          urls: {
+            apiURL: "https://api.mynetwork.io/api",
+            browserURL: "https://mynetwork.io",
+          },
+        },
+      ];
+
+      const logStub = sinon.stub(console, "log");
+
+      await printSupportedNetworks(customChains);
+
+      sinon.restore();
+
+      assert.isTrue(logStub.calledOnce);
+      const actualTableOutput = logStub.getCall(0).args[0];
+      const allChains = [...builtinChains, ...customChains];
+      allChains.forEach(({ network, chainId }) => {
+        const regex = new RegExp(`║\\s*${network}\\s*│\\s*${chainId}\\s*║`);
+        assert.isTrue(regex.test(actualTableOutput));
+      });
+    });
+  });
+
+  describe("printVerificationErrors", () => {
+    it("should print verification errors", () => {
+      const errors: Record<string, HardhatVerifyError> = {
+        Etherscan: new HardhatVerifyError("Etherscan error message"),
+        Sourcify: new HardhatVerifyError("Sourcify error message"),
+      };
+
+      const errorStub = sinon.stub(console, "error");
+
+      printVerificationErrors(errors);
+
+      sinon.restore();
+
+      assert.isTrue(errorStub.calledOnce);
+      const errorMessage = errorStub.getCall(0).args[0];
+      assert.equal(
+        errorMessage,
+        picocolors.red(
+          `hardhat-verify found one or more errors during the verification process:
+
+Etherscan:
+Etherscan error message
+
+Sourcify:
+Sourcify error message
+
+`
+        )
+      );
+    });
+  });
+
   describe("resolveConstructorArguments", () => {
     it("should return the constructorArgsParams if constructorArgsModule is not defined", async () => {
       const constructorArgsParams = ["1", "arg2", "false"];
@@ -464,6 +534,39 @@ but 2 arguments were provided instead.`);
         encodeArguments(abi, sourceName, contractName, constructorArguments)
       ).to.be.rejectedWith(
         /Value 0x752c8191e6b1db38b41a752C8191E6b1Db38B41A8c8921F7a703F2969d18 cannot be encoded for the parameter amount./
+      );
+    });
+
+    it("should throw if a parameter type does not match its expected type: number instead of string", async () => {
+      const abi: JsonFragment[] = [
+        {
+          inputs: [
+            {
+              name: "amount",
+              type: "uint256",
+            },
+            {
+              name: "amount",
+              type: "string",
+            },
+            {
+              name: "amount",
+              type: "address",
+            },
+          ],
+          stateMutability: "nonpayable",
+          type: "constructor",
+        },
+      ];
+      const constructorArguments: any[] = [
+        50,
+        50, // Invalid string
+        "0x752C8191E6b1Db38B41A8c8921F7a703F2969d18",
+      ];
+      await expect(
+        encodeArguments(abi, sourceName, contractName, constructorArguments)
+      ).to.be.rejectedWith(
+        /Value 50 cannot be encoded for the parameter amount./
       );
     });
 
